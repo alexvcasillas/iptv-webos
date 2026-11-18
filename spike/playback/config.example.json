@@ -1,0 +1,6 @@
+{
+  "server": "https://your-provider.example:8443",
+  "username": "YOUR_USERNAME",
+  "password": "YOUR_PASSWORD",
+  "resultsUrl": "http://YOUR_MAC_LAN_IP:8787"
+}

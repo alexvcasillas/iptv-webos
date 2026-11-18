@@ -1,0 +1,21 @@
+import type { HomeRow } from './home-data';
+
+// The home rows as last built from the full catalog, kept small in localStorage so the
+// home screen can paint immediately on launch while the full catalog loads (~1.1 s on the C1).
+const KEY = 'iptv.home';
+const VERSION = 1;
+
+export function saveHomeSnapshot(rows: HomeRow[]): void {
+  try { localStorage.setItem(KEY, JSON.stringify({ v: VERSION, rows })); } catch { /* quota or disabled */ }
+}
+
+export function loadHomeSnapshot(): HomeRow[] | null {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as { v?: number; rows?: HomeRow[] };
+    return s.v === VERSION && Array.isArray(s.rows) ? s.rows : null;
+  } catch {
+    return null;
+  }
+}

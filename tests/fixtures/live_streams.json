@@ -1,0 +1,5 @@
+[
+  { "num": 1, "name": "La 1 HD 1080", "stream_type": "live", "stream_id": 901, "stream_icon": "https://i.ibb.co/la1.png", "epg_channel_id": "la1.es", "added": "1700000000", "is_adult": "0", "category_id": "30", "custom_sid": "", "tv_archive": 0, "direct_source": "", "tv_archive_duration": 0 },
+  { "num": 2, "name": "DAZN MotoGP HD 1080", "stream_type": "live", "stream_id": 902, "stream_icon": "", "epg_channel_id": null, "added": "1700000000", "is_adult": "0", "category_id": "31", "custom_sid": "", "tv_archive": 0, "direct_source": "", "tv_archive_duration": 0 },
+  { "num": 3, "name": "Canal XXX", "stream_type": "live", "stream_id": 903, "stream_icon": "", "epg_channel_id": null, "added": "1700000000", "is_adult": "0", "category_id": "32", "custom_sid": "", "tv_archive": 0, "direct_source": "", "tv_archive_duration": 0 }
+]

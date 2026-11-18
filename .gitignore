@@ -1,0 +1,14 @@
+spike/playback/config.local.json
+config.local.json
+spike/results/
+spike/dist/
+*.ipk
+node_modules/
+.DS_Store
+.superpowers/
+build/
+dist/
+
+# Local design docs, plans and notes (kept out of the public repo)
+docs/superpowers/
+docs/mockups/

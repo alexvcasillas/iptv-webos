@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>IPTV Spike</title>
+<style>
+  html, body { margin: 0; background: #111; color: #ddd; font: 20px/1.35 sans-serif; width: 1920px; height: 1080px; overflow: hidden; }
+  #bar { display: flex; gap: 16px; padding: 24px 40px; align-items: center; }
+  .btn { padding: 12px 28px; border: 3px solid #444; border-radius: 10px; background: #222; color: #ddd; font-size: 24px; }
+  .btn.focus { border-color: #4af; background: #234; color: #fff; }
+  #status { margin-left: 24px; font-size: 24px; color: #fc6; }
+  #main { display: flex; gap: 24px; padding: 0 40px; }
+  #log { flex: 1; height: 900px; overflow: hidden; font: 17px/1.3 monospace; white-space: pre-wrap; word-break: break-all; }
+  #log .err { color: #f77; } #log .ok { color: #7d7; } #log .ask { color: #fc6; font-size: 26px; }
+  #ask { display: none; position: fixed; left: 360px; right: 360px; top: 380px; padding: 40px; background: #fc6; color: #111; font-size: 44px; text-align: center; white-space: pre-line; border-radius: 20px; z-index: 9; }
+  video { width: 800px; height: 450px; background: #000; }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <div class="btn" data-group="catalog">1 · Catalog</div>
+    <div class="btn" data-group="vod">2 · Movies &amp; series</div>
+    <div class="btn" data-group="live">3 · Live</div>
+    <div id="status">starting…</div>
+  </div>
+  <div id="ask"></div>
+  <div id="main">
+    <div id="log"></div>
+    <video id="video" playsinline></video>
+  </div>
+  <script src="js/report.js"></script>
+  <script src="js/device.js"></script>
+  <script src="js/catalog.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/vod.js"></script>
+  <script src="js/live.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

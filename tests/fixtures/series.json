@@ -1,0 +1,4 @@
+[
+  { "num": 1, "name": "Vinagre de manzana (2025)", "series_id": 501, "tmdb_id": "250001", "cover": "https://image.tmdb.org/t/p/original/vm.jpg", "plot": "Una serie.", "cast": "", "director": "", "genre": "Drama", "releaseDate": "2025-02-06", "last_modified": "1700000100", "rating": "7", "rating_5based": 3.5, "backdrop_path": ["https://image.tmdb.org/t/p/original/vm_bd.jpg"], "youtube_trailer": "", "episode_run_time": "50", "category_id": "20" },
+  { "num": 2, "name": "Planeta Tierra II", "series_id": 502, "tmdb_id": "68595", "cover": "", "plot": "", "cast": "", "director": "", "genre": "Documental", "releaseDate": "2016-11-06", "last_modified": "1700000200", "rating": "9", "rating_5based": 4.5, "backdrop_path": [], "youtube_trailer": "", "episode_run_time": "", "category_id": "21" }
+]

@@ -1,0 +1,13 @@
+{
+  "seasons": [],
+  "info": { "name": "Vinagre de manzana (2025)", "cover": "https://image.tmdb.org/t/p/original/vm.jpg", "plot": "Una serie.", "backdrop_path": [] },
+  "episodes": {
+    "1": [
+      { "id": "7001", "episode_num": 1, "title": "Vinagre de manzana - S01E01", "container_extension": "mkv", "info": { "duration_secs": 3000 }, "season": 1 },
+      { "id": "7002", "episode_num": 2, "title": "Vinagre de manzana - S01E02", "container_extension": "mkv", "info": { "duration_secs": 3000 }, "season": 1 }
+    ],
+    "2": [
+      { "id": "7101", "episode_num": 1, "title": "Vinagre de manzana - S02E01", "container_extension": "mp4", "info": { "duration_secs": 3100 }, "season": 2 }
+    ]
+  }
+}

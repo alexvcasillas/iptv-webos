@@ -1,0 +1,6 @@
+{
+  "server": "https://your-provider.example:8443",
+  "username": "YOUR_USERNAME",
+  "password": "YOUR_PASSWORD",
+  "tvHost": "192.168.1.50"
+}
