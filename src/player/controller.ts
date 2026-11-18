@@ -1,6 +1,6 @@
 import { createSignal, type Accessor } from 'solid-js';
 import type { Progress } from '../state/watch';
-import { progressKey } from '../state/watch';
+import { isFinished, progressKey } from '../state/watch';
 import { liveAttempts, pickAudioTrack, startPosition } from './policy';
 import type { PlaySource } from './types';
 
@@ -28,6 +28,8 @@ interface Deps {
   watch: { get(key: string): Promise<Progress | undefined>; save(p: Omit<Progress, 'finished' | 'updatedAt'>): Promise<void> };
   setCatalogPaused(p: boolean): void;
   saveIntervalMs?: number;
+  /** True when the current episode is the last one of its series (known once series info loads). */
+  isFinale?(): boolean;
 }
 
 interface AudioTrackLike { id: string; label: string; language: string; enabled: boolean }
@@ -51,6 +53,9 @@ export function createPlayerController(video: HTMLVideoElement, deps: Deps): Pla
   let seekTimer: ReturnType<typeof setTimeout> | null = null;
   const MAX_RECOVERIES = 2;
   let generation = 0;
+  let chosenLanguage: string | null = null;
+  let recoveredAt = 0;
+  const RECOVERY_REFILL_S = 60;
   let holdsPause = false;
   const SEEK_DEBOUNCE_MS = 400;
 
@@ -75,9 +80,10 @@ export function createPlayerController(video: HTMLVideoElement, deps: Deps): Pla
   function progressFor(src: PlaySource): Omit<Progress, 'finished' | 'updatedAt'> | null {
     const duration = video.duration;
     if (src.kind === 'live' || !metadataKnown || !isFinite(duration) || !(duration > 0)) return null;
-    const base = { position: video.currentTime, duration };
+    const base = { position: pendingSeek ?? video.currentTime, duration };
     if (src.kind === 'movie') return { key: progressKey('movie', src.movieId), kind: 'movie', id: src.movieId, ext: src.ext, ...base };
-    return { key: progressKey('episode', src.episodeId), kind: 'episode', id: src.episodeId, ext: src.ext, seriesId: src.seriesId, season: src.season, episode: src.episode, ...base };
+    const seriesDone = !!deps.isFinale?.() && isFinished(base.position, duration);
+    return { key: progressKey('episode', src.episodeId), kind: 'episode', id: src.episodeId, ext: src.ext, seriesId: src.seriesId, season: src.season, episode: src.episode, ...base, ...(seriesDone ? { seriesDone } : {}) };
   }
 
   async function saveNow() {
@@ -101,7 +107,9 @@ export function createPlayerController(video: HTMLVideoElement, deps: Deps): Pla
         if (start > 0) video.currentTime = start;
       }
       readTracks();
-      const pick = pickAudioTrack(audioTracks());
+      // Keep the viewer's choice across recovery reloads; otherwise prefer Spanish.
+      const chosen = chosenLanguage ? audioTracks().findIndex((t) => t.language === chosenLanguage) : -1;
+      const pick = chosen >= 0 ? (audioTracks()[chosen].enabled ? null : chosen) : pickAudioTrack(audioTracks());
       if (pick !== null) enableTrack(pick);
       const p = video.play();
       if (p && p.catch) p.catch(() => undefined);
@@ -109,7 +117,10 @@ export function createPlayerController(video: HTMLVideoElement, deps: Deps): Pla
     playing() { hasPlayed = true; setState('playing'); },
     pause() { if (state() !== 'ended') setState('paused'); },
     ended() { setState('ended'); void saveNow(); },
-    timeupdate() { if (pendingSeek === null) setTime({ position: video.currentTime, duration: video.duration }); },
+    timeupdate() {
+      if (recoveries > 0 && video.currentTime - recoveredAt >= RECOVERY_REFILL_S) recoveries = 0;
+      if (pendingSeek === null) setTime({ position: video.currentTime, duration: video.duration });
+    },
     error() {
       const src = source();
       if (!src) return;
@@ -124,6 +135,7 @@ export function createPlayerController(video: HTMLVideoElement, deps: Deps): Pla
       if ((code === 2 || (hasPlayed && code !== 4)) && recoveries < MAX_RECOVERIES) {
         recoveries++;
         resumeAt = video.currentTime || time().position || null;
+        recoveredAt = resumeAt ?? 0;
         setState('loading');
         video.src = deps.urlFor(src);
         return;
@@ -142,9 +154,9 @@ export function createPlayerController(video: HTMLVideoElement, deps: Deps): Pla
 
   async function stop() {
     generation++; // cancels a play() still waiting on storage
-    clearTimer();
     const src = source();
-    const progress = src ? progressFor(src) : null; // read before the element is reset
+    const progress = src ? progressFor(src) : null; // read before timers and the element are reset
+    clearTimer();
     // Release the stream first: the provider may allow a single connection.
     video.pause();
     video.removeAttribute('src');
@@ -159,7 +171,10 @@ export function createPlayerController(video: HTMLVideoElement, deps: Deps): Pla
 
   return {
     state, error, time, audioTracks, source,
-    selectAudio: enableTrack,
+    selectAudio(index) {
+      enableTrack(index);
+      chosenLanguage = audioTracks()[index]?.language ?? null;
+    },
     async play(src) {
       if (source()) await stop();
       const my = ++generation;
@@ -169,6 +184,7 @@ export function createPlayerController(video: HTMLVideoElement, deps: Deps): Pla
       metadataKnown = false;
       hasPlayed = false;
       recoveries = 0;
+      chosenLanguage = null;
       resumeAt = null;
       if (!holdsPause) { holdsPause = true; deps.setCatalogPaused(true); }
       if (src.kind === 'live') {

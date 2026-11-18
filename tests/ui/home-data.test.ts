@@ -67,4 +67,14 @@ describe('buildHomeRows', () => {
     expect(rows[0]).toMatchObject({ id: 'account', kind: 'search', items: [{ title: 'Cambiar usuario y contraseña', target: { type: 'route', route: { name: 'login' } } }] });
     expect(buildHomeRows(cat, [], [])[0].id).toBe('search');
   });
+
+  it('work favorites open the film and survive new versions; legacy movie favorites are merged', () => {
+    const only = buildHomeRows(cat, [], ['work:t671']).find((r) => r.id === 'favorites')!;
+    expect(only.items.map((i) => i.target)).toEqual([{ type: 'route', route: { name: 'movie', workKey: 't671' } }]);
+    const merged = buildHomeRows(cat, [], ['work:t671', 'movie:104', 'movie:108']).find((r) => r.id === 'favorites')!;
+    expect(merged.items.map((i) => i.target)).toEqual([
+      { type: 'route', route: { name: 'movie', workKey: 't671' } },
+      { type: 'route', route: { name: 'movie', workKey: 't395814' } },
+    ]);
+  });
 });

@@ -29,4 +29,12 @@ describe('config', () => {
     const { loadCredentials } = await import('../src/config');
     expect(loadCredentials()).toBeNull();
   });
+
+  it('adds http:// to a bare host and keeps an explicit scheme', async () => {
+    const { saveCredentials, loadCredentials } = await import('../src/config');
+    saveCredentials({ server: ' my.host:8080 ', username: 'u', password: 'p' });
+    expect(loadCredentials()?.server).toBe('http://my.host:8080');
+    saveCredentials({ server: 'HTTPS://x:8443', username: 'u', password: 'p' });
+    expect(loadCredentials()?.server).toBe('HTTPS://x:8443');
+  });
 });

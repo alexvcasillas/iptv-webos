@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { useApp, prettyName } from '../context';
 import { useKeys } from '../keys';
 import { KEY } from '../../keys';
@@ -53,16 +53,21 @@ export function Live(props: { channelId?: number }) {
     });
     setReady(true);
     video.addEventListener('playing', () => { if (zapStart) { perf.record('live zap', performance.now() - zapStart); zapStart = 0; } });
-    // Opened for a specific channel (favorite or search): select it and start it.
-    if (props.channelId != null) {
-      const ls = lists();
-      const li = Math.max(0, ls.findIndex((l) => l.channels.some((c) => c.id === props.channelId)));
-      setCatIdx(li);
-      const ci = Math.max(0, (ls[li]?.channels ?? []).findIndex((c) => c.id === props.channelId));
-      setChIdx(ci);
-      const ch = ls[li]?.channels[ci];
-      if (ch) play(ch);
-    }
+  });
+
+  // Opened for a specific channel (favorite or search): select and start it as soon as the
+  // channel lists exist (they may still be loading when the screen opens from the home snapshot).
+  let pendingChannel = props.channelId;
+  createEffect(() => {
+    const ls = lists();
+    if (pendingChannel == null || !ready() || !ls.length) return;
+    const li = ls.findIndex((l) => l.channels.some((c) => c.id === pendingChannel));
+    if (li < 0) return;
+    const ci = ls[li].channels.findIndex((c) => c.id === pendingChannel);
+    pendingChannel = undefined;
+    setCatIdx(li);
+    setChIdx(ci);
+    play(ls[li].channels[ci]);
   });
 
   onCleanup(() => {

@@ -2,12 +2,9 @@ import { defineConfig } from 'vitest/config';
 import solid from 'vite-plugin-solid';
 import { existsSync, readFileSync } from 'node:fs';
 
-// Build-time prefill of credentials from the git-ignored config.local.json (dev convenience only).
-function prefill() {
-  if (process.env.VITEST || !existsSync('config.local.json')) return null;
-  const c = JSON.parse(readFileSync('config.local.json', 'utf8'));
-  return { server: c.server, username: c.username, password: c.password };
-}
+import { prefillFrom } from './scripts/prefill';
+
+const prefill = () => prefillFrom(process.env, () => (existsSync('config.local.json') ? readFileSync('config.local.json', 'utf8') : null));
 
 // webOS loads the app from file://, where Chromium 79 refuses module scripts.
 // Emit one classic IIFE bundle and strip type="module"/crossorigin from the HTML.

@@ -76,4 +76,26 @@ describe('watch progress', () => {
     await watch.save({ key: 'movie:2', kind: 'movie', id: 2, ext: 'mkv', position: 61, duration: 6000 });
     expect((await watch.continueWatching()).map((p) => p.id)).toEqual([2]);
   });
+
+  it('a finished series finale leaves Continue Watching', async () => {
+    const { watch } = await fresh();
+    await watch.save({ key: 'episode:9', kind: 'episode', id: 9, ext: 'mkv', seriesId: 50, season: 3, episode: 8, position: 2990, duration: 3000 });
+    expect(await watch.continueWatching()).toHaveLength(1);
+    await watch.save({ key: 'episode:9', kind: 'episode', id: 9, ext: 'mkv', seriesId: 50, season: 3, episode: 8, position: 3000, duration: 3000, seriesDone: true });
+    expect(await watch.continueWatching()).toHaveLength(0);
+    // watching any episode again brings the series back
+    vi.setSystemTime(2000);
+    await watch.save({ key: 'episode:8', kind: 'episode', id: 8, ext: 'mkv', seriesId: 50, season: 3, episode: 7, position: 600, duration: 3000 });
+    expect((await watch.continueWatching()).map((p) => p.id)).toEqual([8]);
+  });
+
+  it('concurrent first saves are all kept', async () => {
+    const { watch } = await fresh();
+    await Promise.all([
+      watch.save({ key: 'movie:1', kind: 'movie', id: 1, ext: 'mkv', position: 100, duration: 6000 }),
+      watch.save({ key: 'movie:2', kind: 'movie', id: 2, ext: 'mkv', position: 100, duration: 6000 }),
+    ]);
+    const again = await fresh();
+    expect((await again.watch.continueWatching()).map((p) => p.id).sort()).toEqual([1, 2]);
+  });
 });

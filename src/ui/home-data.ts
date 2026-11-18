@@ -65,12 +65,18 @@ function continueItem(p: Progress, l: Lookup): HomeItem | null {
   };
 }
 
-function favoriteItem(k: FavKey, l: Lookup): HomeItem | null {
-  const [kind, idStr] = k.split(':');
-  const id = Number(idStr);
-  if (kind === 'movie') {
-    const m = l.movies.get(id);
-    return m ? { id: k, title: m.title, image: m.poster, target: { type: 'route', route: { name: 'movie', workKey: workKey(m) } } } : null;
+function favoriteItem(k: FavKey, l: Lookup, works: () => Map<string, Movie>, seenWorks: Set<string>): HomeItem | null {
+  const i = k.indexOf(':');
+  const kind = k.slice(0, i);
+  const rest = k.slice(i + 1);
+  const id = Number(rest);
+  if (kind === 'work' || kind === 'movie') {
+    const m = kind === 'work' ? works().get(rest) : l.movies.get(id);
+    if (!m) return null;
+    const wk = workKey(m);
+    if (seenWorks.has(wk)) return null; // same film favorited by work and by an old version key
+    seenWorks.add(wk);
+    return { id: `work:${wk}`, title: m.title, image: m.poster, target: { type: 'route', route: { name: 'movie', workKey: wk } } };
   }
   if (kind === 'series') {
     const s = l.series.get(id);
@@ -94,7 +100,10 @@ export function buildHomeRows(c: Catalog, continueWatching: Progress[], favorite
   const cw = continueWatching.map((p) => continueItem(p, l)).filter(notNull);
   if (cw.length) rows.push({ id: 'continue', title: 'Seguir viendo', kind: 'cards', items: cw });
 
-  const fav = favorites.map((k) => favoriteItem(k, l)).filter(notNull);
+  let bestByWork: Map<string, Movie> | null = null;
+  const works = () => (bestByWork ??= new Map(groupWorks(c.movies).map((w) => [w.key, w.best])));
+  const seenWorks = new Set<string>();
+  const fav = favorites.map((k) => favoriteItem(k, l, works, seenWorks)).filter(notNull);
   if (fav.length) rows.push({ id: 'favorites', title: 'Favoritos', kind: 'posters', items: fav });
 
   const moviesByCat = new Map<string, Movie[]>();

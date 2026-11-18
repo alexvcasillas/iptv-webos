@@ -31,6 +31,7 @@ export function Player(props: { source: PlaySource }) {
   const [upNext, setUpNext] = createSignal<UpNext | null>(null);
   const [countdown, setCountdown] = createSignal<number | null>(null);
   const [ready, setReady] = createSignal(false);
+  const [infoLoaded, setInfoLoaded] = createSignal(false);
   let osdTimer: ReturnType<typeof setTimeout> | undefined;
   let countTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -68,6 +69,7 @@ export function Player(props: { source: PlaySource }) {
       },
       watch,
       setCatalogPaused: (p) => app.sync.setPaused(p),
+      isFinale: () => props.source.kind === 'episode' && infoLoaded() && !upNext(),
     });
     setReady(true);
     const t0 = performance.now();
@@ -86,6 +88,7 @@ export function Player(props: { source: PlaySource }) {
         const cur = all.find((e) => Number(e.id) === s.episodeId);
         if (cur) setEpisodeName(episodeTitle(cur.title ?? '', s.episode));
         const n = nextEpisode(info, s.episodeId);
+        setInfoLoaded(true);
         if (n) setUpNext({ source: { kind: 'episode', episodeId: n.id, ext: n.ext, seriesId: s.seriesId, season: n.season, episode: n.episode }, title: `T${n.season} · E${n.episode} · ${episodeTitle(n.title, n.episode)}`, poster: series()?.poster ?? null });
       }).catch(() => undefined);
     } else if (s.kind === 'movie') {
@@ -111,8 +114,13 @@ export function Player(props: { source: PlaySource }) {
   }
 
   // Episodes advance by themselves 10 s after ending; films wait for OK.
+  // Leaving the end (seeking back, replaying) cancels the countdown.
   createEffect(() => {
-    if (!ready() || ctl.state() !== 'ended' || !upNext() || props.source.kind !== 'episode') return;
+    if (!ready() || ctl.state() !== 'ended' || !upNext() || props.source.kind !== 'episode') {
+      clearInterval(countTimer);
+      setCountdown(null);
+      return;
+    }
     setCountdown(AUTO_NEXT_S);
     clearInterval(countTimer);
     countTimer = setInterval(() => {
@@ -149,11 +157,14 @@ export function Player(props: { source: PlaySource }) {
       return true;
     }
     if (k === KEY.BACK || k === KEY.STOP) { void exit(); return true; }
-    if (showUpNext() && k === KEY.OK) { playNext(); return true; }
+    // Up next: OK takes it once the title has ended; during the last minute OK still pauses and ▼ takes it.
+    if (showUpNext() && ((k === KEY.OK && ctl.state() === 'ended') || k === KEY.DOWN)) { playNext(); return true; }
     if (props.source.kind === 'live') return k === KEY.OK || k === KEY.LEFT || k === KEY.RIGHT;
     switch (k) {
-      case KEY.OK: case KEY.PLAY: case KEY.PAUSE:
-        if (ctl.state() === 'paused' || k === KEY.PLAY) ctl.resume(); else ctl.pause();
+      case KEY.PLAY: ctl.resume(); return true;
+      case KEY.PAUSE: ctl.pause(); return true;
+      case KEY.OK:
+        if (ctl.state() === 'paused' || ctl.state() === 'ended') ctl.resume(); else ctl.pause();
         return true;
       case KEY.LEFT: ctl.seekBy(e.repeat ? -30 : -10); return true;
       case KEY.RIGHT: ctl.seekBy(e.repeat ? 30 : 10); return true;
@@ -236,7 +247,7 @@ export function Player(props: { source: PlaySource }) {
           <div style={{ display: 'grid', 'row-gap': '8px' }}>
             <div style={{ 'font-size': '20px', color: 'var(--accent)', 'font-weight': 600, 'letter-spacing': '1px' }}>A CONTINUACIÓN</div>
             <div style={{ 'font-family': 'var(--display)', 'font-size': '26px', 'font-weight': 600, 'line-height': 1.15 }}>{upNext()!.title}</div>
-            <div class="muted" style={{ 'font-size': '20px' }}>{countdown() !== null ? `Empieza en ${countdown()} s · OK para verlo ya` : 'Pulsa OK para verlo'}</div>
+            <div class="muted" style={{ 'font-size': '20px' }}>{countdown() !== null ? `Empieza en ${countdown()} s · OK para verlo ya` : ctl.state() === 'ended' ? 'Pulsa OK para verlo' : 'Pulsa ▼ para verlo ya'}</div>
           </div>
         </div>
       </Show>

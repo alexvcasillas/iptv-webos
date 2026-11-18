@@ -54,7 +54,7 @@ export function Category(props: { kind: 'movie' | 'series'; categoryId: string }
   return (
     <div class="screen">
       <h1 style={{ position: 'absolute', left: '96px', top: '110px', margin: 0, 'font-size': '40px', 'font-family': 'var(--display)' }}>{prettyName(name())}</h1>
-      <Show when={items().length} fallback={<div class="center muted" style={{ 'font-size': '28px' }}>Cargando…</div>}>
+      <Show when={items().length} fallback={<div class="center muted" style={{ 'font-size': '28px' }}>{app.sync.catalog() ? 'No hay títulos en esta categoría' : 'Cargando…'}</div>}>
         <div class="viewport" style={{ top: '190px' }}>
           <div style={{ position: 'absolute', left: '96px', top: '20px', transform: `translateY(${-Math.max(0, line() - 1) * LINE}px)`, transition: 'transform 160ms ease-out' }}>
             <For each={visible()}>

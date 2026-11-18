@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createEffect, createRoot } from 'solid-js';
 import { createFocusModel } from '../../src/nav/focus';
 
 describe('focus model', () => {
@@ -129,5 +130,18 @@ describe('focus model', () => {
     const h = createFocusModel([{ id: 'x', length: 2 }]);
     h.restore(saved);
     expect(h.pos()).toEqual({ row: 0, col: 0 });
+  });
+
+  it('an effect calling setRows does not re-run on focus moves', () => {
+    let runs = 0;
+    const f = createRoot(() => {
+      const model = createFocusModel([]);
+      createEffect(() => { runs++; model.setRows([{ id: 'a', length: 5 }]); });
+      return model;
+    });
+    expect(runs).toBe(1);
+    f.move('right'); f.move('right');
+    expect(f.pos().col).toBe(2);
+    expect(runs).toBe(1);
   });
 });

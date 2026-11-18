@@ -3,10 +3,10 @@ import { useApp, prettyName } from '../context';
 import { useKeys } from '../keys';
 import { KEY } from '../../keys';
 import { createFocusModel } from '../../nav/focus';
-import { favorites, type FavKey } from '../../state/favorites';
+import { favorites } from '../../state/favorites';
 import { progressKey, watch, type Progress } from '../../state/watch';
 import { nextInFranchise } from '../../franchise/local';
-import { formatClock, resumeVersion } from '../detail-data';
+import { formatClock, isWorkFavorite, resumeVersion, workFavoriteToggle } from '../detail-data';
 import { vodInfo } from '../info-cache';
 import { Art } from '../components/Poster';
 import type { Movie, Quality } from '../../catalog/model';
@@ -41,7 +41,7 @@ export function MovieDetail(props: { workKey: string }) {
     const c = app.sync.catalog();
     return w && c ? nextInFranchise(w, app.works(), c.sagaCategoryIds) : null;
   });
-  const favKey = (): FavKey => `movie:${work()?.best.id ?? 0}`;
+  const isFav = () => !!work() && isWorkFavorite(work()!, favorites.list());
   const actions = (): Action[] => (versionProgress() ? ['play', 'restart', 'fav'] : ['play', 'fav']);
   const versions = () => work()?.versions ?? [];
 
@@ -72,7 +72,7 @@ export function MovieDetail(props: { workKey: string }) {
         const a = actions()[col];
         if (a === 'play') play(false);
         else if (a === 'restart') play(true);
-        else void favorites.toggle(favKey());
+        else if (work()) { const t = workFavoriteToggle(work()!, favorites.list()); void favorites.update(t.add, t.remove); }
       } else if (rowId() === 'versions') {
         setPicked(versions()[col]);
       } else if (rowId() === 'saga' && next()) {
@@ -122,7 +122,7 @@ export function MovieDetail(props: { workKey: string }) {
                   {a === 'play'
                     ? <>▶ {versionProgress() ? `Continuar · ${formatClock(versionProgress()!.position)}` : 'Reproducir'}</>
                     : a === 'restart' ? 'Desde el principio'
-                    : <span style={{ color: favorites.has(favKey()) ? 'var(--accent)' : 'var(--text)', 'font-size': '34px' }}>{favorites.has(favKey()) ? '★' : '☆'}</span>}
+                    : <span style={{ color: isFav() ? 'var(--accent)' : 'var(--text)', 'font-size': '34px' }}>{isFav() ? '★' : '☆'}</span>}
                 </div>
               )}
             </For>

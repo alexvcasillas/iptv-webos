@@ -4,14 +4,17 @@ export interface Progress {
   key: string; kind: 'movie' | 'episode'; id: number; ext: string;
   seriesId?: number; season?: number; episode?: number;
   position: number; duration: number; updatedAt: number; finished: boolean;
+  /** Set on a finished episode that has no next episode: the series leaves Continue Watching. */
+  seriesDone?: boolean;
 }
 
 const KEY = 'watch';
 const MIN_WATCHED_S = 60;
-let cache: Record<string, Progress> | null = null;
+// One shared load: concurrent first callers must get the same map or saves get lost.
+let cache: Promise<Record<string, Progress>> | null = null;
 
-async function all(): Promise<Record<string, Progress>> {
-  if (!cache) cache = (await kvGet<Record<string, Progress>>(KEY)) || {};
+function all(): Promise<Record<string, Progress>> {
+  if (!cache) cache = kvGet<Record<string, Progress>>(KEY).then((m) => m || {}).catch((e) => { cache = null; throw e; });
   return cache;
 }
 
@@ -47,7 +50,7 @@ export const watch = {
       if (p.kind === 'episode' && p.seriesId != null) {
         if (seenSeries.has(p.seriesId)) continue;
         seenSeries.add(p.seriesId);
-        out.push(p);
+        if (!p.seriesDone) out.push(p);
       } else if (!p.finished) {
         out.push(p);
       }

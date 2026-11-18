@@ -5,8 +5,17 @@ import type { HomeRow } from './home-data';
 const KEY = 'iptv.home';
 const VERSION = 1;
 
+let lastWritten: string | null = null;
+
+/** Writes only when the rows changed (it runs on every rows recompute: favorites, progress…). */
 export function saveHomeSnapshot(rows: HomeRow[]): void {
-  try { localStorage.setItem(KEY, JSON.stringify({ v: VERSION, rows })); } catch { /* quota or disabled */ }
+  const s = JSON.stringify({ v: VERSION, rows });
+  if (s === lastWritten) return;
+  try { localStorage.setItem(KEY, s); lastWritten = s; } catch { /* quota or disabled */ }
+}
+
+export function _resetSnapshotMemo(): void {
+  lastWritten = null;
 }
 
 export function loadHomeSnapshot(): HomeRow[] | null {

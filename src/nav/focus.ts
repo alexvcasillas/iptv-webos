@@ -1,4 +1,4 @@
-import { createSignal, type Accessor } from 'solid-js';
+import { createSignal, untrack, type Accessor } from 'solid-js';
 
 export interface RowSpec { id: string; length: number; columns?: number }
 export type Dir = 'up' | 'down' | 'left' | 'right';
@@ -65,7 +65,7 @@ export function createFocusModel(initial: RowSpec[]): FocusModel {
       return leave(dir === 'down' ? 1 : -1);
     },
     setRows(next) {
-      const { row, col } = pos();
+      const { row, col } = untrack(pos); // callers run this in effects; don't subscribe them to focus moves
       const id = rows[row]?.id;
       rows = next;
       const idx = next.findIndex((r) => r.id === id);

@@ -7,7 +7,9 @@ export interface Credentials {
 const KEY = 'iptv.creds';
 
 function clean(c: Credentials): Credentials {
-  return { server: c.server.trim().replace(/\/+$/, ''), username: c.username.trim(), password: c.password };
+  let server = c.server.trim().replace(/\/+$/, '');
+  if (server && !/^[a-z][a-z0-9+.-]*:\/\//i.test(server)) server = `http://${server}`; // Xtream default
+  return { server, username: c.username.trim(), password: c.password };
 }
 
 function prefill(): Credentials | null {

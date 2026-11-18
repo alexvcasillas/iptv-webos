@@ -7,11 +7,15 @@ import { applyKey, KEYBOARD_ROWS } from '../keyboard';
 import { search, type Hit } from '../../search/search';
 import { Art } from '../components/Poster';
 import { perf } from '../../perf';
+import { gridMetrics } from '../grid';
 import type { Route } from '../../nav/router';
 
-const COLS = 5;
-const CELL_W = 188;
-const CELL_H = 282;
+// Results column: 1920 − 2×96 (margins) − 600 (keyboard) − 72 (gap). Sized so the focused
+// poster's scale and ring stay inside it on both edges.
+const GRID = gridMetrics({ width: 1920 - 96 * 2 - 600 - 72, cols: 5, gap: 28, ratio: 1.5 });
+const COLS = GRID.cols;
+const CELL_W = GRID.cellW;
+const CELL_H = GRID.cellH;
 const LINE_H = CELL_H + 40 + 28;
 
 function hitInfo(h: Hit): { title: string; meta: string; image: string | null; route: Route } {
@@ -108,10 +112,10 @@ export function Search() {
           <div class="muted" style={{ 'font-size': '26px', height: '40px' }}>
             {query() ? (results().length ? `${results().length} resultados` : 'Sin resultados') : 'Escribe para buscar'}
           </div>
-          <div style={{ position: 'relative', left: '16px', transform: `translateY(${-Math.max(0, line() - 1) * LINE_H}px)`, transition: 'transform 160ms ease-out', 'margin-top': '24px' }}>
+          <div data-grid style={{ position: 'relative', left: `${GRID.pad}px`, transform: `translateY(${-Math.max(0, line() - 1) * LINE_H}px)`, transition: 'transform 160ms ease-out', 'margin-top': '24px' }}>
             <For each={results()}>
               {(r, i) => (
-                <div style={{ position: 'absolute', left: `${(i() % COLS) * (CELL_W + 28)}px`, top: `${Math.floor(i() / COLS) * LINE_H}px`, width: `${CELL_W}px` }}>
+                <div data-cell style={{ position: 'absolute', left: `${(i() % COLS) * GRID.step}px`, top: `${Math.floor(i() / COLS) * LINE_H}px`, width: `${CELL_W}px` }}>
                   <div class="poster" classList={{ focused: region() === 'results' && grid.pos().col === i() }} style={{ position: 'relative', width: `${CELL_W}px`, height: `${CELL_H}px` }}>
                     <Art src={r.image} title={r.title} />
                   </div>

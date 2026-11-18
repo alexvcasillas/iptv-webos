@@ -243,4 +243,65 @@ describe('player controller', () => {
     expect(saves).toHaveLength(0);
     expect(paused).toEqual([true, false]);
   });
+
+  it('stop saves the pending seek target, not the old position', async () => {
+    const { video, ctl, saves } = setup();
+    await ctl.play(movie);
+    video.duration = 6000;
+    video.fire('loadedmetadata');
+    video.currentTime = 100;
+    ctl.seekBy(30); ctl.seekBy(30);
+    await ctl.stop();
+    expect(saves[saves.length - 1]).toMatchObject({ position: 160 });
+  });
+
+  it('a recovery reload keeps the audio track the viewer chose', async () => {
+    const { video, ctl } = setup();
+    await ctl.play(movie);
+    const tracks = () => ({ length: 2, 0: { id: '1', label: '', language: 'es', enabled: true }, 1: { id: '2', label: '', language: 'en', enabled: false } });
+    video.audioTracks = tracks();
+    video.duration = 6000;
+    video.fire('loadedmetadata');
+    video.fire('playing');
+    ctl.selectAudio(1);
+    video.currentTime = 900;
+    video.error = { code: 2 };
+    video.fire('error');
+    video.error = null;
+    video.audioTracks = tracks(); // the reloaded file starts on its default (Spanish)
+    video.fire('loadedmetadata');
+    expect(video.audioTracks[1].enabled).toBe(true);
+    expect(video.audioTracks[0].enabled).toBe(false);
+  });
+
+  it('the recovery budget refills after a minute of smooth playback', async () => {
+    const { video, ctl } = setup();
+    await ctl.play(movie);
+    video.duration = 6000;
+    video.fire('loadedmetadata');
+    video.fire('playing');
+    const blip = () => { video.error = { code: 2 }; video.fire('error'); video.error = null; video.fire('loadedmetadata'); video.fire('playing'); };
+    video.currentTime = 100; blip();
+    video.currentTime = 200; blip();
+    video.currentTime = 400; video.fire('timeupdate'); // well past the last recovery
+    video.currentTime = 500; blip();
+    expect(ctl.error()).toBeNull();
+  });
+
+  it('the end of a series finale is saved as series done', async () => {
+    const video = new FakeVideo();
+    const saves: unknown[] = [];
+    const ctl = createPlayerController(video as unknown as HTMLVideoElement, {
+      urlFor: () => 'series/7.mkv',
+      watch: { get: async () => undefined, save: async (p) => { saves.push(p); } },
+      setCatalogPaused: () => undefined,
+      isFinale: () => true,
+    });
+    await ctl.play({ kind: 'episode', episodeId: 7, ext: 'mkv', seriesId: 50, season: 3, episode: 8 });
+    video.duration = 3000;
+    video.fire('loadedmetadata');
+    video.currentTime = 3000;
+    video.fire('ended');
+    await vi.waitFor(() => expect(saves[saves.length - 1]).toMatchObject({ key: 'episode:7', seriesDone: true }));
+  });
 });
