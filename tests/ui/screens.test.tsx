@@ -190,12 +190,68 @@ describe('Search results grid', () => {
     cleanup = m.dispose;
     await flush();
     press(KEY.OK); // types "a": plenty of results
-    await flush();
+    await new Promise((r) => setTimeout(r, 150)); // the search runs just after the key press
     const cells = Array.from(m.el.querySelectorAll<HTMLElement>('[data-cell]'));
     expect(cells.length).toBeGreaterThanOrEqual(5);
     const area = 1920 - 96 * 2 - 600 - 72; // results column width
     const right = Math.max(...cells.map((c) => parseFloat(c.style.left) + parseFloat(c.style.width) * 1.03 + 6));
     const offset = parseFloat(m.el.querySelector<HTMLElement>('[data-grid]')!.style.left);
     expect(offset + right).toBeLessThanOrEqual(area);
+  });
+});
+
+describe('Search typing stays responsive', () => {
+  function searchApp() {
+    const catalog = normalizeCatalog(rawLists(), 0);
+    const app = fakeApp(catalog);
+    const ix = buildSearchIndex(catalog);
+    (app.ctx as { searchIndex: () => unknown }).searchIndex = () => ix;
+    return app;
+  }
+
+  it('results that stay in the list keep their DOM (no rebuild per letter)', async () => {
+    const m = mount(searchApp().ctx, () => <Search />);
+    cleanup = m.dispose;
+    await flush();
+    press(KEY.DOWN); press(KEY.OK); // "h"
+    await new Promise((r) => setTimeout(r, 300));
+    const before = Array.from(m.el.querySelectorAll('[data-cell]'));
+    expect(before.length).toBeGreaterThan(0);
+    press(KEY.UP); press(KEY.OK); // "ha"
+    await new Promise((r) => setTimeout(r, 300));
+    const after = Array.from(m.el.querySelectorAll('[data-cell]'));
+    const kept = after.filter((el) => before.includes(el));
+    expect(kept.length).toBe(after.length);
+  });
+
+  it('a letter press returns at once; the keyboard focus moves before results update', async () => {
+    const m = mount(searchApp().ctx, () => <Search />);
+    cleanup = m.dispose;
+    await flush();
+    press(KEY.OK); // "a"
+    expect(m.el.textContent).toContain('a');
+    expect(m.el.querySelectorAll('[data-cell]').length).toBe(0); // results not built inside the key press
+    press(KEY.RIGHT);
+    expect(m.el.querySelector('.btn.focused')?.textContent).toBe('b');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(m.el.querySelectorAll('[data-cell]').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Search renders only what is visible', () => {
+  it('builds at most three lines of result cards, more as focus moves down', async () => {
+    const catalog = normalizeCatalog(rawLists(), 0);
+    const many = Array.from({ length: 40 }, (_, i) => ({ ...catalog.movies[7], id: 9000 + i, tmdbId: 90000 + i, title: `Aaa ${i}`, key: `aaa ${i}`, year: 2000 + i }));
+    const big = { ...catalog, movies: [...catalog.movies, ...many] };
+    const app = fakeApp(big);
+    const ix = buildSearchIndex(big);
+    (app.ctx as { searchIndex: () => unknown }).searchIndex = () => ix;
+    const m = mount(app.ctx, () => <Search />);
+    cleanup = m.dispose;
+    await flush();
+    press(KEY.OK); // "a"
+    await new Promise((r) => setTimeout(r, 150));
+    expect(m.el.textContent).toContain('40 resultados');
+    expect(m.el.querySelectorAll('[data-cell]').length).toBeLessThanOrEqual(15);
   });
 });

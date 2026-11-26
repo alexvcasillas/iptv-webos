@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { useApp } from '../context';
 import { useKeys } from '../keys';
 import { KEY } from '../../keys';
@@ -18,7 +18,18 @@ const CELL_W = GRID.cellW;
 const CELL_H = GRID.cellH;
 const LINE_H = CELL_H + 40 + 28;
 
-function hitInfo(h: Hit): { title: string; meta: string; image: string | null; route: Route } {
+type HitInfo = { title: string; meta: string; image: string | null; route: Route };
+
+// One info object per hit for the session: <For> keys by identity, so results that stay in the
+// list keep their card and image instead of being rebuilt on every letter.
+const infoCache = new WeakMap<Hit, HitInfo>();
+function hitInfoCached(h: Hit): HitInfo {
+  let info = infoCache.get(h);
+  if (!info) { info = hitInfo(h); infoCache.set(h, info); }
+  return info;
+}
+
+function hitInfo(h: Hit): HitInfo {
   if (h.kind === 'movie') {
     const b = h.work.best;
     const tags = h.work.versions.some((v) => v.quality === '4k') ? ' · 4K' : '';
@@ -32,16 +43,23 @@ export function Search() {
   const app = useApp();
   const memo = app.router.memo() as { query?: string; region?: 'keys' | 'results'; keys?: FocusState; grid?: FocusState };
   const [query, setQuery] = createSignal(memo.query ?? '');
+  // The search runs a moment after typing stops, never inside the key press, so the keyboard
+  // focus keeps moving while results update.
+  const SEARCH_DELAY_MS = 80;
+  const [searched, setSearched] = createSignal(query());
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(on(query, (q) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => setSearched(q), SEARCH_DELAY_MS); }, { defer: true }));
+  onCleanup(() => clearTimeout(searchTimer));
   const [region, setRegion] = createSignal<'keys' | 'results'>(memo.region ?? 'keys');
   const keys = createFocusModel(KEYBOARD_ROWS.map((r, i) => ({ id: `k${i}`, length: r.length })));
   if (memo.keys) keys.restore(memo.keys);
 
   const results = createMemo(() => {
     const ix = app.searchIndex();
-    const q = query();
+    const q = searched();
     if (!ix) return [];
     const t0 = performance.now();
-    const hits = search(ix, q).map(hitInfo);
+    const hits = search(ix, q).map(hitInfoCached);
     if (q) perf.record('search', performance.now() - t0);
     return hits;
   });
@@ -78,6 +96,10 @@ export function Search() {
   });
 
   const line = () => Math.floor(grid.pos().col / COLS);
+  // Only the lines on screen (one above the focus, two below) get cards; the slice keeps the same
+  // objects, so moving down adds a line instead of rebuilding the grid.
+  const firstLine = () => Math.max(0, line() - 1);
+  const visible = createMemo(() => results().slice(firstLine() * COLS, (firstLine() + 3) * COLS));
 
   return (
     <div class="screen" style={{ display: 'grid', 'grid-template-columns': '600px minmax(0, 1fr)', 'column-gap': '72px', padding: '130px 96px 0' }}>
@@ -113,15 +135,18 @@ export function Search() {
             {query() ? (results().length ? `${results().length} resultados` : 'Sin resultados') : 'Escribe para buscar'}
           </div>
           <div data-grid style={{ position: 'relative', left: `${GRID.pad}px`, transform: `translateY(${-Math.max(0, line() - 1) * LINE_H}px)`, transition: 'transform 160ms ease-out', 'margin-top': '24px' }}>
-            <For each={results()}>
-              {(r, i) => (
+            <For each={visible()}>
+              {(r, idx) => {
+                const i = () => firstLine() * COLS + idx();
+                return (
                 <div data-cell style={{ position: 'absolute', left: `${(i() % COLS) * GRID.step}px`, top: `${Math.floor(i() / COLS) * LINE_H}px`, width: `${CELL_W}px` }}>
                   <div class="poster" classList={{ focused: region() === 'results' && grid.pos().col === i() }} style={{ position: 'relative', width: `${CELL_W}px`, height: `${CELL_H}px` }}>
                     <Art src={r.image} title={r.title} />
                   </div>
                   <div class="muted" style={{ 'font-size': '20px', 'margin-top': '10px', 'white-space': 'nowrap', overflow: 'hidden', 'text-overflow': 'ellipsis' }}>{r.meta}</div>
                 </div>
-              )}
+                );
+              }}
             </For>
           </div>
         </Show>
