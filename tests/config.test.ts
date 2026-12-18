@@ -13,6 +13,12 @@ describe('config', () => {
     expect(loadCredentials()?.server).toBe('https://b');
   });
 
+  it('takes the server from prefill for the same user (provider moved port)', async () => {
+    localStorage.setItem('iptv.creds', JSON.stringify({ server: 'https://old:8443', username: 'u', password: 'p' }));
+    const { loadCredentials } = await import('../src/config');
+    expect(loadCredentials()).toEqual({ server: 'https://a', username: 'u', password: 'p' });
+  });
+
   it('falls back to prefill', async () => {
     const { loadCredentials } = await import('../src/config');
     expect(loadCredentials()?.server).toBe('https://a');
@@ -20,7 +26,7 @@ describe('config', () => {
 
   it('strips trailing slash', async () => {
     const { saveCredentials, loadCredentials } = await import('../src/config');
-    saveCredentials({ server: 'https://x:8443/', username: 'u', password: 'p' });
+    saveCredentials({ server: 'https://x:8443/', username: 'v', password: 'p' });
     expect(loadCredentials()?.server).toBe('https://x:8443');
   });
 
@@ -32,9 +38,9 @@ describe('config', () => {
 
   it('adds http:// to a bare host and keeps an explicit scheme', async () => {
     const { saveCredentials, loadCredentials } = await import('../src/config');
-    saveCredentials({ server: ' my.host:8080 ', username: 'u', password: 'p' });
+    saveCredentials({ server: ' my.host:8080 ', username: 'v', password: 'p' });
     expect(loadCredentials()?.server).toBe('http://my.host:8080');
-    saveCredentials({ server: 'HTTPS://x:8443', username: 'u', password: 'p' });
+    saveCredentials({ server: 'HTTPS://x:8443', username: 'v', password: 'p' });
     expect(loadCredentials()?.server).toBe('HTTPS://x:8443');
   });
 });

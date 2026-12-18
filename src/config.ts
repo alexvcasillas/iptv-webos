@@ -19,7 +19,12 @@ function prefill(): Credentials | null {
 export function loadCredentials(): Credentials | null {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return clean(JSON.parse(raw));
+    if (raw) {
+      const saved = clean(JSON.parse(raw));
+      // A build with prefill for the same user carries the current server (e.g. the provider moved port).
+      const pre = prefill();
+      return pre && pre.username === saved.username ? pre : saved;
+    }
   } catch {
     // corrupted or unavailable storage: fall through to prefill
   }
